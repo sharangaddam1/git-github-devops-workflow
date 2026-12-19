@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# commit-msg Git Hook
+# Enforces Conventional Commits format so Git history & changelogs stay clean.
+#
+# Allowed format:
+#   <type>(optional-scope): <short description>
+#
+# Valid types:
+#   feat | fix | docs | style | refactor | test | chore | ci | perf | build
+#
+# Examples:
+#   feat: add disk threshold alert script
+#   fix(hooks): handle spaces in staged filenames
+#   docs: update branch protection setup steps
+# ==============================================================================
+
+set -euo pipefail
+
+MSG_FILE="$1"
+COMMIT_MSG="$(head -n 1 "${MSG_FILE}" | tr -d '\r')"
+
+# Allow Git auto-generated merge, revert, and fixup commits
+if echo "${COMMIT_MSG}" | grep -Eq '^(Merge |Revert "|fixup! |squash! )'; then
+    exit 0
+fi
+
+PATTERN='^(feat|fix|docs|style|refactor|test|chore|ci|perf|build)(\([a-zA-Z0-9._-]+\))?!?: .{3,}'
+
+if ! echo "${COMMIT_MSG}" | grep -Eq "${PATTERN}"; then
+    echo ""
+    echo "================================================================"
+    echo "  [commit-msg] INVALID COMMIT MESSAGE FORMAT"
+    echo "================================================================"
+    echo "  Your message: \"${COMMIT_MSG}\""
+    echo ""
+    echo "  Expected: <type>(optional-scope): <description (3+ chars)>"
+    echo "  Allowed types: feat, fix, docs, style, refactor, test, chore, ci, perf, build"
+    echo ""
+    echo "  Examples:"
+    echo "    feat: add user lookup command"
+    echo "    fix(ci): update shellcheck flags"
+    echo "    docs: explain git rebase workflow"
+    echo "================================================================"
+    echo ""
+    exit 1
+fi
+
+exit 0

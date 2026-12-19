@@ -1,0 +1,14 @@
+# Secrets & environment files
+.env
+*.env
+*.pem
+*.key
+secrets/
+
+# Logs & temp files
+*.log
+tmp/
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/

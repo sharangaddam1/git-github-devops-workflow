@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# pre-commit Git Hook
+# Runs automatically BEFORE every `git commit`.
+# Checks staged files for:
+#   1. Hardcoded secrets / API keys / tokens
+#   2. Bash syntax errors in staged *.sh files
+#   3. Accidentally staged .env or private key files
+#   4. Trailing whitespace warnings
+# ==============================================================================
+
+set -euo pipefail
+
+RED="\033[0;31m"
+YELLOW="\033[0;33m"
+GREEN="\033[0;32m"
+RESET="\033[0m"
+
+FAILED=0
+
+# Get list of staged files (Added, Copied, Modified)
+STAGED_FILES="$(git diff --cached --name-only --diff-filter=ACM)"
+
+if [[ -z "${STAGED_FILES}" ]]; then
+    exit 0
+fi
+
+echo -e "${GREEN}[pre-commit] Checking staged files...${RESET}"
+
+# 1. Block forbidden sensitive filenames
+while IFS= read -r file; do
+    case "${file}" in
+        .env|*.env|*.pem|*.key|id_rsa|id_ed25519)
+            echo -e "${RED}[BLOCKED] Sensitive file staged: ${file}${RESET}"
+            echo "          Remove with: git reset HEAD ${file}"
+            FAILED=1
+            ;;
+    esac
+done <<< "${STAGED_FILES}"
+
+# 2. Scan staged diff added lines for common hardcoded secret patterns
+SECRET_PATTERNS='(AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|xox[baprs]-[0-9A-Za-z-]{10,}|-----BEGIN (RSA|OPENSSH|EC|PRIVATE) KEY-----|password[[:space:]]*=[[:space:]]*["'\''][^"'\'']{4,})'
+ADDED_LINES="$(git diff --cached -U0 | grep '^+[^+]' || true)"
+if [[ -n "${ADDED_LINES}" ]]; then
+    if echo "${ADDED_LINES}" | grep -Eq "${SECRET_PATTERNS}"; then
+        echo -e "${RED}[BLOCKED] Potential hardcoded secret detected in staged changes!${RESET}"
+        echo "          Use environment variables or a gitignored .env file instead."
+        FAILED=1
+    fi
+fi
+
+# 3. Validate Bash syntax on all staged shell scripts
+while IFS= read -r file; do
+    if [[ "${file}" == *.sh ]] && [[ -f "${file}" ]]; then
+        if ! bash -n "${file}"; then
+            echo -e "${RED}[BLOCKED] Bash syntax error in: ${file}${RESET}"
+            FAILED=1
+        fi
+    fi
+done <<< "${STAGED_FILES}"
+
+# 4. Warn (non-blocking) about trailing whitespace
+if ! git diff --cached --check >/dev/null 2>&1; then
+    echo -e "${YELLOW}[WARN] Trailing whitespace detected in staged changes.${RESET}"
+fi
+
+if [[ "${FAILED}" -ne 0 ]]; then
+    echo -e "${RED}[pre-commit] Commit aborted. Please fix the issues above.${RESET}"
+    exit 1
+fi
+
+echo -e "${GREEN}[pre-commit] All checks passed!${RESET}"
+exit 0
