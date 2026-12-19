@@ -1,0 +1,77 @@
+name: PR Quality Gate
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  shell-lint-and-test:
+    name: Lint & Automated Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Make scripts and hooks executable
+        run: chmod +x .githooks/* scripts/*.sh tests/*.sh
+
+      - name: Check Bash syntax
+        run: |
+          for f in .githooks/* scripts/*.sh tests/*.sh; do
+            bash -n "$f"
+          done
+
+      - name: Run ShellCheck linter
+        run: shellcheck -x .githooks/* scripts/*.sh tests/*.sh
+
+      - name: Run workflow & hook verification tests
+        run: ./tests/test_workflow.sh
+
+  secret-scan:
+    name: Basic Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fail if sensitive files exist in repo
+        run: |
+          FOUND=$(git ls-files | grep -E '(^\.env$|\.env$|\.pem$|\.key$|id_rsa|id_ed25519)' || true)
+          if [ -n "$FOUND" ]; then
+            echo "ERROR: Sensitive file(s) committed:"
+            echo "$FOUND"
+            exit 1
+          fi
+          echo "OK: No sensitive filenames tracked in Git."
+
+  conventional-commits:
+    name: Verify Commit Messages (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate PR commit messages
+        run: |
+          PATTERN='^(feat|fix|docs|style|refactor|test|chore|ci|perf|build)(\([a-zA-Z0-9._-]+\))?!?: .{3,}'
+          FAILED=0
+          while IFS= read -r msg; do
+            if echo "$msg" | grep -Eq '^(Merge |Revert ")'; then
+              continue
+            fi
+            if ! echo "$msg" | grep -Eq "$PATTERN"; then
+              echo "INVALID COMMIT: $msg"
+              FAILED=1
+            fi
+          done < <(git log --format=%s "origin/${{ github.base_ref }}..HEAD")
+          exit $FAILED

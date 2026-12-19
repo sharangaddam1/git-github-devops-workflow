@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in scripts, hooks, or CI workflows.
+title: "fix: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting a bug! Clear steps help us fix it quickly.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Run `./scripts/repo_audit.sh`
+        2. Observe error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS & Bash Version
+      placeholder: "Ubuntu 24.04 / Git Bash on Windows / bash --version"
+    validations:
+      required: true

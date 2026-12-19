@@ -1,0 +1,18 @@
+# ==============================================================================
+# CODEOWNERS - Automatic Pull Request Reviewer Assignment
+# Update handles below if adding teammates or teams.
+# ==============================================================================
+
+# Default owner for everything in the repository
+*                       @sharangaddam1-ai
+
+# CI/CD workflows & GitHub config
+/.github/               @sharangaddam1-ai
+/.githooks/              @sharangaddam1-ai
+
+# Scripts & core tooling
+/scripts/               @sharangaddam1-ai
+
+# Documentation
+/docs/                  @sharangaddam1-ai
+*.md                    @sharangaddam1-ai
